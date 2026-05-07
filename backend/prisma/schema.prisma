@@ -1,0 +1,259 @@
+// Prisma Schema for ComptaMaroc Pro
+// Moroccan Accounting Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Utilisateurs
+model Utilisateur {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password      String
+  nom           String
+  prenom        String
+  role          Role     @default(COMPTABLE)
+  cabinetId     String?
+  cabinet       Cabinet? @relation(fields: [cabinetId], references: [id])
+  clients       Client[] @relation("ComptableClient")
+  dateCreation  DateTime @default(now())
+  dateModification DateTime @updatedAt
+  
+  @@map("utilisateurs")
+}
+
+enum Role {
+  ADMIN
+  COMPTABLE
+  ASSISTANT
+  CLIENT
+}
+
+// Cabinet comptable
+model Cabinet {
+  id            String   @id @default(uuid())
+  nom           String
+  adresse       String
+  ville         String
+  telephone     String
+  email         String
+  ice           String   @unique
+  numeroOrdre   String   @unique
+  utilisateurs  Utilisateur[]
+  clients       Client[]
+  dateCreation  DateTime @default(now())
+  dateModification DateTime @updatedAt
+  
+  @@map("cabinets")
+}
+
+// Clients
+model Client {
+  id                String   @id @default(uuid())
+  raisonSociale     String
+  formeJuridique    FormeJuridique
+  secteurActivite   String
+  codeNAF           String
+  ice               String   @unique
+  if                String   @unique
+  rc                String
+  cnss              String
+  patente           String
+  adresse           String
+  ville             String
+  telephone         String
+  email             String
+  comptableId       String
+  comptable         Utilisateur @relation("ComptableClient", fields: [comptableId], references: [id])
+  cabinetId         String?
+  cabinet           Cabinet? @relation(fields: [cabinetId], references: [id])
+  statut            StatutClient @default(EN_COURS)
+  exerciceEnCours   String
+  ecritures         EcritureComptable[]
+  factures          Facture[]
+  declarations      Declaration[]
+  documents         Document[]
+  dateCreation      DateTime @default(now())
+  dateModification  DateTime @updatedAt
+  
+  @@map("clients")
+}
+
+enum FormeJuridique {
+  SA
+  SARL
+  SARL_AU
+  SNC
+  SCS
+  SPA
+  AUTO_ENTREPRENEUR
+  PERSONNE_PHYSIQUE
+}
+
+enum StatutClient {
+  EN_COURS
+  CLOTURE
+  EN_RETARD
+}
+
+// Écritures comptables
+model EcritureComptable {
+  id            String   @id @default(uuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date          DateTime
+  numeroPiece   String
+  journal       JournalType
+  compte        String
+  libelle       String
+  debit         Decimal  @default(0)
+  credit        Decimal  @default(0)
+  devise        String   @default("MAD")
+  exercice      String
+  pieceJointe   String?
+  dateCreation  DateTime @default(now())
+  dateModification DateTime @updatedAt
+  
+  @@map("ecritures_comptables")
+}
+
+enum JournalType {
+  ACHAT
+  VENTE
+  BANQUE
+  CAISSE
+  OD
+}
+
+// Factures
+model Facture {
+  id            String   @id @default(uuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  numero        String
+  date          DateTime
+  type          TypeFacture
+  fournisseur   String?
+  clientFinal   String?
+  montantHT     Decimal
+  tauxTVA       Decimal
+  tva           Decimal
+  montantTTC    Decimal
+  statut        StatutFacture @default(BROUILLON)
+  dateEcheance  DateTime?
+  pieceJointe   String?
+  dateCreation  DateTime @default(now())
+  dateModification DateTime @updatedAt
+  
+  @@map("factures")
+}
+
+enum TypeFacture {
+  ACHAT
+  VENTE
+}
+
+enum StatutFacture {
+  BROUILLON
+  VALIDEE
+  PAYEE
+  ANNULEE
+}
+
+// Déclarations fiscales
+model Declaration {
+  id            String   @id @default(uuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type          TypeDeclaration
+  periode       String
+  dateEcheance  DateTime
+  dateDepot     DateTime?
+  montant       Decimal
+  statut        StatutDeclaration @default(A_VENIR)
+  reference     String?
+  donnees       Json?
+  dateCreation  DateTime @default(now())
+  dateModification DateTime @updatedAt
+  
+  @@map("declarations")
+}
+
+enum TypeDeclaration {
+  TVA
+  IS
+  IR
+  CNSS
+  DAS
+  TAXE_PROFESSIONNELLE
+}
+
+enum StatutDeclaration {
+  A_VENIR
+  EN_COURS
+  DEPOSEE
+  EN_RETARD
+}
+
+// Documents
+model Document {
+  id            String   @id @default(uuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type          TypeDocument
+  nom           String
+  chemin        String
+  taille        Int
+  dateCreation  DateTime @default(now())
+  
+  @@map("documents")
+}
+
+enum TypeDocument {
+  FACTURE
+  PIECE_COMPTABLE
+  DECLARATION
+  ETAT_FINANCIER
+  AUTRE
+}
+
+// Paramètres du cabinet
+model ParametresCabinet {
+  id                String   @id @default(uuid())
+  cabinetId         String   @unique
+  exerciceActuel    String   @default("2024")
+  tvaDefault        Decimal  @default(20)
+  devise            String   @default("MAD")
+  alertesEcheances  Boolean  @default(true)
+  joursAlerte       Int      @default(7)
+  dateModification  DateTime @updatedAt
+  
+  @@map("parametres_cabinet")
+}
+
+// Plan comptable personnalisé
+model PlanComptablePersonnalise {
+  id        String @id @default(uuid())
+  numero    String @unique
+  intitule  String
+  classe    Int
+  parent    String?
+  nature    NatureCompte
+  cabinetId String?
+  actif     Boolean @default(true)
+  
+  @@map("plan_comptable_personnalise")
+}
+
+enum NatureCompte {
+  ACTIF
+  PASSIF
+  CHARGE
+  PRODUIT
+  GESTION
+}
